@@ -1,1 +1,324 @@
-Hello, GitHub
+Step 1 – Set up Slack
+First, we need a Slack channel where notifications will appear.
+1. Create a Slack workspace and channel
+1. Open the Slack application.
+2. Sign in or create an account.
+3. Create a workspace if you don't already have one.
+4. Click the + beside Channels.
+5. Select Create a channel.
+6. Name it docker-alerts.
+7. Click Create.
+
+
+
+
+
+
+
+
+mpolinowski.github.io
+
+
+2. Create a Slack app
+1. Open Slack API Apps.
+2. Sign in using your Slack account.
+3. Click Create New App.
+4. Choose From an app manifest.
+5. Select your workspace.
+6. Choose YAML.
+7. Delete the existing text.
+8. Paste this manifest:
+
+display_information:
+  name: Docker Notifier
+  description: Docker event notifications
+  background_color: "#2c2d30"
+
+features:
+  bot_user:
+    display_name: Docker Notifier
+    always_online: false
+
+oauth_config:
+  scopes:
+    bot:
+      - incoming-webhook
+
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
+
+
+
+9. Click Next.
+10. Click Create.
+3. Enable Incoming Webhooks
+1. Open your newly created Docker Notifier app.
+2. Go to Incoming Webhooks on the left.
+3. Turn ON Activate Incoming Webhooks.
+4. Click Add New Webhook to Workspace.
+5. Select your docker-alerts channel.
+6. Click Allow.
+7. Copy the Webhook URL.
+
+
+
+
+
+
+
+
+form.run
+
+
+Important
+ Your webhook URL will look something like:
+https://hooks.slack.com/services/TXXXX/BXXXX/XXXXXXXX
+
+
+This is your secret URL. Don't share it publicly.
+
+Keep this URL ready. We need it in our third file.
+
+Step 2 – Create the three files
+Now we create the actual project.
+1. Create a project folder
+1. Go to your Desktop.
+2. Right-click.
+3. Select New → Folder.
+4. Name it:
+slack-docker
+
+
+5. Open Visual Studio Code.
+6. Click File → Open Folder.
+7. Select the slack-docker folder.
+Your folder should eventually look like this:
+slack-docker
+
+Dockerfile
+
+docker-compose.yml
+
+.env
+
+
+
+2. Create File 1 – Dockerfile
+1. In VS Code, click New File.
+2. Name it exactly Dockerfile.
+3. Paste:
+
+FROM docker:cli
+RUN apk add --no-cache curl
+
+
+
+4. Press Ctrl + S.
+
+What does this do?
+- FROM docker:cli – Uses the Docker command-line image.
+- RUN apk add --no-cache curl – Installs curl to send messages to Slack.
+3. Create File 2 – docker-compose.yml
+1. Click New File.
+2. Name it exactly docker-compose.yml.
+3. Paste this:
+
+services:
+  notifier:
+    build: .
+    env_file: .env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: >
+      sh -c '
+      docker events --filter event=die
+      --format "{{.Actor.Attributes.name}} stopped" |
+      while read msg; do
+        curl -sS -X POST
+        -H "Content-type: application/json"
+        --data "{\"text\":\"$msg\"}"
+        "$SLACK_WEBHOOK_URL";
+      done
+      '
+
+
+
+4. Press Ctrl + S.
+
+What does this do?
+Code	Meaning
+services	Defines the service
+notifier	Name of our service
+build: .	Builds using Dockerfile
+env_file: .env	Reads the webhook URL
+volumes	Connects to Docker socket
+docker events	Monitors Docker events
+curl	Sends notifications to Slack
+
+4. Create File 3 – .env
+1. Click New File.
+2. Name it exactly .env.
+3. Paste:
+SLACK_WEBHOOK_URL=https://hooks.slack.com/services/PASTE/YOUR/URL
+
+
+Replace the example URL with the actual URL you copied from Slack.
+
+4. Press Ctrl + S.
+
+VERY IMPORTANT: Don't leave the example URL. Paste your actual webhook URL.
+
+Your three files are now ready!
+Step 3 – Execute the project
+This is the most important part of your practical. Follow these instructions carefully.
+1. Open Docker Desktop
+1. Open Docker Desktop from your Windows Start menu.
+2. Wait until it says Engine running.
+3. Keep Docker Desktop open.
+
+
+
+
+
+
+
+
+community.element14.com
+
+
+If it asks you to use Linux containers, choose Linux containers. This project uses a Linux-based Docker image.
+2. Open the terminal
+1. Open VS Code.
+2. Click Terminal at the top.
+3. Click New Terminal.
+A terminal will open at the bottom.
+
+It should show a path ending in something like:
+Desktop\slack-docker>
+
+
+If it doesn't, type:
+cd "$HOME\Desktop\slack-docker"
+
+
+3. Check your files
+Type:
+dir
+
+
+You should see:
+Dockerfile
+docker-compose.yml
+.env
+
+
+If all three are present, continue.
+4. Build and start the notifier
+Type this command:
+docker compose up --build -d
+
+
+Press Enter.
+
+Wait for it to finish.
+
+
+
+
+
+
+
+
+blog.praveshsudha.com
+
+
+What does this command mean?
+- docker compose – Runs Docker Compose.
+- up – Starts the services.
+- --build – Builds the image.
+- -d – Runs in the background.
+Your notifier should now be running.
+
+Check it using:
+docker compose ps
+
+
+You should see the notifier service running.
+5. Test your first notification
+Copy and execute:
+docker run --rm --name test busybox echo hi
+
+
+Press Enter.
+
+What happens?
+1. Docker creates a container named test.
+2. It executes echo hi.
+3. The container exits.
+4. Docker generates a die event.
+5. Your notifier detects the event.
+6. Curl sends a message to Slack.
+Expected result
+Open Slack → docker-alerts.
+
+You should receive something like:
+
+
+
+
+
+
+
+
+
+
+Docker Notifier
+
+App message
+test stopped
+
+6. Try other messages
+Run these commands one by one.
+
+Test 2:
+docker run --rm --name hello busybox echo hi
+
+
+Test 3:
+docker run --rm --name webserver busybox echo hi
+
+
+Test 4:
+docker run -d --name myapp busybox sleep 300
+
+
+This starts a container in the background.
+
+Now stop it:
+docker stop myapp
+
+
+You should receive another notification in Slack.
+7. Send a custom message directly to Slack
+Open another terminal and execute this PowerShell command:
+curl.exe -X POST -H "Content-type: application/json" --data '{"text":"Lab demo successful"}' "PASTE_YOUR_WEBHOOK_URL"
+
+
+Replace PASTE_YOUR_WEBHOOK_URL with your actual webhook URL.
+
+Your Slack channel should receive:
+
+Lab demo successful
+
+This confirms that your webhook is working.
+8. Stop everything
+When you're finished, type:
+docker compose down
+
+
+This stops and removes the Compose containers.
+
+If you edit your .env file later, run docker compose down and then:
+docker compose up --build -d
