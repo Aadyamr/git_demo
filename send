@@ -1,0 +1,259 @@
+Part 2 – Install and prepare
+I'm assuming you're using a Windows laptop.
+
+Step 1: Install Docker Desktop
+1. Open the Docker download link above.
+2. Download Docker Desktop for Windows.
+3. Open the downloaded installer.
+4. Follow the installation instructions.
+5. Restart your laptop if requested.
+6. Open Docker Desktop.
+7. Wait until it says Docker is running.
+Step 2: Install Minikube
+1. Open the Minikube installation link.
+2. Follow the Windows installation instructions.
+3. Install Minikube using the recommended Windows method.
+Step 3: Check installation
+
+Open Command Prompt:
+- Press Windows + R.
+- Type cmd.
+- Press Enter.
+Type these commands separately:
+docker --version
+
+
+minikube version
+
+
+kubectl version --client
+
+
+If all three show version information, you're ready.
+
+If kubectl is not recognized, install it using the Windows instructions on the official Kubernetes page: Install kubectl.
+Part 3 – Execute your Kubernetes practical
+Open Command Prompt or VS Code terminal. Run these commands one at a time.
+Step 1: Start Kubernetes
+minikube start --driver=docker
+
+
+Wait until it finishes.
+
+Check whether Kubernetes is running:
+kubectl get nodes
+
+
+
+
+
+
+
+
+
+
+learn.nextwork.org
+
+
+Expected result:
+NAME	STATUS
+minikube	Ready
+
+Your status must show Ready.
+Step 2: Enable Metrics Server
+Type:
+minikube addons enable metrics-server
+
+
+Wait for it to finish.
+
+Check:
+kubectl get pods -n kube-system
+
+
+You should eventually see the metrics-server pod running.
+Step 3: Deploy an application
+We will use the Nginx image. You don't need to download it manually.
+
+Type:
+kubectl create deployment myapp --image=nginx:latest
+
+
+Expected output:
+deployment.apps/myapp created
+
+
+Check your pod:
+kubectl get pods
+
+
+Wait until its status becomes:
+Running
+
+
+
+
+
+
+
+
+
+
+scriptcrunch.com
+
+
+Step 4: Set CPU and memory resources
+Copy this entire command:
+kubectl set resources deployment myapp --requests=cpu=100m,memory=128Mi --limits=cpu=500m,memory=256Mi
+
+
+Expected output:
+deployment.apps/myapp resource requirements updated
+
+
+What does it mean?
+- CPU request = 100m
+- Memory request = 128Mi
+- CPU limit = 500m
+- Memory limit = 256Mi
+Step 5: Create a Service for load balancing
+Type:
+kubectl expose deployment myapp --type=NodePort --port=80 --target-port=80
+
+
+Expected output:
+service/myapp exposed
+
+
+Check:
+kubectl get services
+
+
+You should see myapp and its service type as NodePort.
+
+
+
+
+
+
+
+
+pyr9.github.io
+
+
+What happened?
+
+The Service provides access to your application and distributes incoming requests among available pods.
+Step 6: Configure automatic scaling
+This is an important exam step!
+
+Type:
+kubectl autoscale deployment myapp --cpu-percent=50 --min=1 --max=5
+
+
+Expected output:
+horizontalpodautoscaler.autoscaling/myapp autoscaled
+
+
+Check:
+kubectl get hpa
+
+
+Understand these values:
+Parameter	Meaning
+CPU target	50%
+Minimum pods	1
+Maximum pods	5
+
+Remember: Kubernetes can increase the number of pods when average CPU utilization exceeds the target and reduce them when demand decreases.
+Step 7: Generate load
+For this step, open a second Command Prompt window.
+
+Keep your first terminal open.
+
+In the second window, type:
+kubectl run -it --rm load-generator --image=busybox:1.36 --restart=Never -- /bin/sh
+
+
+Wait until you see a shell prompt inside the container.
+
+Now type:
+while true; do wget -q -O- http://myapp; done
+
+
+Press Enter.
+
+This sends continuous requests to your Nginx application.
+
+
+
+
+
+
+
+
+medium.com
+
+
+Step 8: Observe automatic pod creation
+Open a third terminal window.
+
+Run:
+kubectl get pods -w
+
+
+This continuously monitors the pods.
+
+To monitor CPU:
+kubectl top pods
+
+
+To monitor automatic scaling:
+kubectl get hpa -w
+
+
+You can observe whether the number of pods increases.
+Practical observation
+The Horizontal Pod Autoscaler (HPA) monitors CPU utilization and adjusts the replica count within the configured minimum and maximum.
+
+Important: You might not see extra pods immediately. CPU load, metrics availability and time required for scaling affect the result. With Nginx, the load might also be insufficient to cross 50%.
+Step 9: Stop the load
+Go to your second terminal (where the load generator is running).
+
+Press:
+Ctrl + C
+
+
+The load generation stops.
+Step 10: Delete all resources
+Go back to your first terminal.
+
+Execute these commands separately:
+kubectl delete service myapp
+
+
+kubectl delete deployment myapp
+
+
+kubectl delete hpa myapp
+
+
+Expected messages will confirm that the resources have been deleted.
+
+Your practical is complete!
+
+These steps follow the sequence in your uploaded practical PDF. Kubernetes.pdf
+
+Part 4 – If something goes wrong
+Here are common errors and their fixes.
+Error	What to do
+kubectl is not recognized	Install kubectl and reopen terminal.
+minikube is not recognized	Install Minikube and reopen terminal.
+Docker is not running	Open Docker Desktop and wait.
+Pod shows Pending	Wait and check kubectl describe pod.
+Pod shows ImagePullBackOff	Check internet and image availability.
+kubectl top pods shows an error	Wait for Metrics Server to become ready.
+HPA shows <unknown>	Wait for metrics to become available.
+
+One important correction: Your PDF has a typo in the deployment command. Use the corrected command I gave you:
+kubectl create deployment myapp --image=nginx:latest
